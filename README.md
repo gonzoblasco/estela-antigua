@@ -2,6 +2,8 @@
 
 Juego 3D de velocidad y demolición para navegador (PC y celular), hecho con React Three Fiber. Proyecto personal de portfolio, con personajes, mundo y arte originales.
 
+**Jugar online:** https://gonzoblasco.github.io/estela-antigua/
+
 - Simulación en TypeScript puro a 60 Hz, separada del render y cubierta por tests (incluye un bot que juega perfecto).
 - Bucles de velocidad, tres modos de brazo (manual, asistido, automático), controles táctiles y prueba de rendimiento integrada.
 - Se puede empaquetar en un único archivo HTML.
