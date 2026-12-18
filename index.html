@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><title>Estela Antigua</title></head>
+<body><div id="root"><p id="boot" style="font:16px system-ui;color:#9ff7ff;padding:24px;margin:0">Cargando Estela Antigua…</p></div>
+<script>
+// Aviso visible si algo falla antes de que el juego dibuje: una pantalla negra sin explicación no ayuda a nadie.
+(function () {
+  var shown = false;
+  function say(msg) {
+    var b = document.getElementById('boot');
+    if (shown || !b) return; shown = true; // si el juego ya dibujó, el aviso no corresponde
+    b.style.cssText = 'font:15px system-ui;color:#ffd6a0;padding:24px;margin:0;position:fixed;inset:0;z-index:99;background:#06131b;white-space:pre-wrap';
+    b.textContent = 'Estela Antigua no pudo iniciar.\n\n' + msg + '\n\nProbá abrir el archivo en Safari o Chrome, o usar un enlace.';
+  }
+  addEventListener('error', function (e) { say(String(e.message || e.error || 'error desconocido')); });
+  addEventListener('unhandledrejection', function (e) { say(String((e.reason && e.reason.message) || e.reason || 'promesa rechazada')); });
+  setTimeout(function () { if (document.getElementById('boot')) say('El juego no arrancó en 12 segundos (el visor puede estar bloqueando scripts o WebGL).'); }, 12000);
+})();
+</script>
+<script type="module" src="/src/main.tsx"></script></body></html>
