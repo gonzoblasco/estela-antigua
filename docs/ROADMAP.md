@@ -88,3 +88,15 @@ Bot que imita a un humano (después de H5), cambiar teclas, escala de texto e in
 - Ahora es presa: 3 golpes; tras cada uno huye; carga con aviso y queda agotado si fallás tu parte o la esquivás; al derribarlo vuelve a los 25 s con más furia. Aparece a los 20 s.
 - Distancia y dirección en pantalla, sonar por cercanía y cuerpo nuevo. Sin probar por una persona.
 - Astucia (pedido de Gonzalo): te ronda por el costado, anticipa tu marcha, finta si te le venís encima y embiste blindado (de frente solo lo frena Aurora). Un cazador automático todavía lo derriba unas 2 veces cada 90 s: falta calibrar con personas.
+
+## Devolución de la v0.8.0 (22/12/2026, partida del autor)
+
+| Punto | Respuesta | Qué se hace |
+|---|---|---|
+| Costo de derribar al Acechador | «sí» (no dice si fácil o justo) | Sin cambios de números |
+| ¿Se entiende cuándo atacar y esquivar? | Sí | Se mantiene |
+| Finta | «sí» (se lee como inteligente; a confirmar) | Se mantiene |
+| ¿Ganas de otra partida? | Sí | Se mantiene |
+| General | «muy bueno e interesante» | Plan B (cuenta regresiva) no hace falta por ahora |
+
+Es una sola persona y es el autor: falta probarlo con terceros.
