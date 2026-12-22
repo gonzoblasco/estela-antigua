@@ -69,3 +69,10 @@ Bot que imita a un humano (después de H5), cambiar teclas, escala de texto e in
 - Stick flotante izquierdo, botones TURBO / DERRAPE / PULSO (+ GOLPE si el brazo no es automático), pausa, acelerar solo, aviso de girar el celular, HUD compacto con zonas seguras.
 - Verificado solo en Chromium emulando táctil (horizontal 844x390 y vertical 390x844): el stick gira el buggy. NO verificado: tacto real, iPad, audio en iOS, fps reales.
 - 66 tests.
+
+### v0.6.0 — Paso 1: «que no se corte» (22/12)
+- Motivo: partida de Gonzalo («es fácil chocar con algo y perder velocidad»; volver tras un par de minutos, poco) y auditoría en docs/AUDITORIA.md.
+- Desde Llama (24) los árboles se rompen (se pierde 8% de velocidad). Por debajo, el choque desvía por el costado en vez de rebotar hacia atrás.
+- Cristales libres reaparecen a los 30 s y árboles a los 20 s, siempre a más de 35 m del auto.
+- Prueba del Brote: 28 → 40 s (medallas con el mismo tiempo usado).
+- La presión del bot ahora es la mediana de 60 salidas. Verificado con tests y navegador por software; falta jugarlo una persona.

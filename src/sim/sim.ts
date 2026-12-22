@@ -1,4 +1,4 @@
-import { ARM, CAR, CHAIN_WINDOW, KINDS, LOOP, PULSE, STEP, TIERS, type Kind } from './config';
+import { ARM, CAR, CHAIN_WINDOW, FLOW, KINDS, LOOP, PULSE, STEP, TIERS, type Kind } from './config';
 import { height, ISLAND_R } from './terrain';
 import { buildSolids, buildTargets, loopAt, loopLength, loopPoint, LOOPS, PADS, SHRINES, type Solid, type Target } from './world';
 
@@ -7,7 +7,7 @@ export const idle = (): Input => ({ throttle: 0, steer: 0, boost: false, drift: 
 export type Medal = 'oro' | 'plata' | 'bronce';
 export type SimEvent =
   | { type: 'break'; x: number; y: number; z: number; kind: Kind; by: 'embestida' | 'brazo' | 'pulso'; id: number; group: number }
-  | { type: 'bounce'; need: number } | { type: 'clang'; need: number } | { type: 'bump' } | { type: 'kick'; level: 1 | 2 }
+  | { type: 'bounce'; need: number } | { type: 'clang'; need: number } | { type: 'bump' } | { type: 'tree'; x: number; y: number; z: number } | { type: 'kick'; level: 1 | 2 }
   | { type: 'swing'; hit: boolean } | { type: 'pulse'; hits: number } | { type: 'nopulse' }
   | { type: 'tier'; tier: number } | { type: 'pad'; pad: 'salto' | 'turbo' } | { type: 'land' } | { type: 'rail' } | { type: 'loop'; points: number } | { type: 'loopFall' } | { type: 'splash' }
   | { type: 'trialStart'; id: number } | { type: 'trialWin'; id: number; medal: Medal; left: number; score: number; shown: number; quota: number; peak: number }
@@ -71,6 +71,7 @@ export function armControl(s: Sim, mode: ArmMode, aim: number, swing: boolean): 
 function breakTarget(s: Sim, t: Target, by: 'embestida' | 'brazo' | 'pulso') {
   const k = KINDS[t.kind];
   t.alive = false;
+  if (t.group === 0) t.back = s.time + FLOW.targetBack;
   s.chain = s.chainT > 0 ? s.chain + 1 : 1; s.chainT = CHAIN_WINDOW;
   const pts = Math.round(k.points * (1 + Math.min(s.chain - 1, 10) * 0.25));
   s.score += pts; if (s.trial) s.trial.score += pts;
@@ -165,15 +166,26 @@ export function step(s: Sim, i: Input, dt = STEP) {
     }
   }
   for (const o of s.solids) {
+    if (o.down !== undefined) continue;
     const ox = c.x - o.x, oz = c.z - o.z, min = CAR.radius + o.r * o.s;
     if (Math.abs(ox) > min || Math.abs(oz) > min) continue;
     const d = Math.hypot(ox, oz);
     if (d >= min || c.y - height(o.x, o.z) > 4 * o.s) continue;
-    const nx = ox / (d || 1), nz = oz / (d || 1), head = -(dx * nx + dz * nz) * Math.sign(c.speed);
+    if (o.type === 'arbol' && tierOf(c.speed) >= FLOW.treeTier) {
+      o.down = s.time + FLOW.treeBack; c.speed *= FLOW.treeKeep;
+      s.events.push({ type: 'tree', x: o.x, y: height(o.x, o.z), z: o.z }); continue;
+    }
+    const nx = ox / (d || 1), nz = oz / (d || 1), sg = Math.sign(c.speed) || 1;
+    const mx = Math.sin(c.vdir) * sg, mz = Math.cos(c.vdir) * sg, head = -(mx * nx + mz * nz);
     c.x = o.x + nx * min; c.z = o.z + nz * min;
-    // Un roce desvía; solo el choque de frente quita el impulso.
-    if (head > 0.7 && Math.abs(c.speed) > 6) { c.speed *= -0.25; s.events.push({ type: 'bump' }); }
-    else c.speed *= 0.985;
+    // Nunca rebota hacia atrás: sale por la tangente y pierde más cuanto más de frente entró.
+    if (head > FLOW.deflectFrom && Math.abs(c.speed) > 6) {
+      let tx = mx + nx * head, tz = mz + nz * head;
+      if (Math.hypot(tx, tz) < 0.15) { tx = -nz; tz = nx; }
+      const turn = wrapAngle(Math.atan2(tx, tz) + (sg < 0 ? Math.PI : 0) - c.vdir);
+      c.vdir += turn; c.heading = c.vdir; c.speed *= 1 - FLOW.deflectLoss * head;
+      if (head > 0.7) { c.drift = 0; s.events.push({ type: 'bump' }); }
+    } else c.speed *= 0.985;
   }
 
   for (const p of s.practice ? [] : PADS) if (!c.air && Math.hypot(c.x - p.x, c.z - p.z) < 3.6 && c.speed > 3) {
@@ -183,6 +195,13 @@ export function step(s: Sim, i: Input, dt = STEP) {
   captureLoop(s);
 
   finish(s, i, dt);
+}
+
+/** La isla se vuelve a llenar, lejos del buggy para que nada aparezca de golpe encima. */
+function regrow(s: Sim) {
+  const far = (o: { x: number; z: number }) => Math.hypot(o.x - s.car.x, o.z - s.car.z) > FLOW.backDist;
+  for (const t of s.targets) if (t.back !== undefined && s.time >= t.back && far(t)) { t.alive = true; t.back = undefined; }
+  for (const o of s.solids) if (o.down !== undefined && s.time >= o.down && far(o)) o.down = undefined;
 }
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -252,6 +271,7 @@ function finish(s: Sim, i: Input, dt: number) {
   if (s.chainT > 0) { s.chainT -= dt; if (s.chainT <= 0) s.chain = 0; }
 
   if (s.practice) return;
+  regrow(s);
   if (s.shrineLock && Math.hypot(c.x - SHRINES[s.shrineLock - 1].x, c.z - SHRINES[s.shrineLock - 1].z) > 12) s.shrineLock = 0;
   if (!s.trial) {
     for (const sh of SHRINES) if (s.lesson >= 2 && s.shrineLock !== sh.id && Math.hypot(c.x - sh.x, c.z - sh.z) < 6) { startTrial(s, sh.id); break; }

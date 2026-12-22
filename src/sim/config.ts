@@ -18,6 +18,8 @@ export const CAR = {
 };
 /** Aros: hace falta Llama para entrar; el impulso se gasta al subir y se recupera al bajar. Mantener W compensa la subida. */
 export const LOOP = { min: 20, gate: 3.6, gravity: 8, accel: 0.5, drag: 1, stall: 3, fall: 6, bonus: 300, energy: 35 };
+/** Que no se corte: a partir de Llama los árboles se rompen, los choques desvían y la isla se vuelve a llenar. */
+export const FLOW = { treeTier: 2, treeKeep: 0.92, deflectFrom: 0.35, deflectLoss: 0.45, treeBack: 20, targetBack: 30, backDist: 35 };
 export const ARM = { reach: 8.5, halfAngle: 0.65, swing: 0.28, cooldown: 0.5 };
 export const PULSE = { radius: 22, maxTier: 2, maxHeld: 2 };
 export const CHAIN_WINDOW = 3.5;

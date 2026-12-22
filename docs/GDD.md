@@ -26,7 +26,7 @@ Turbo (energía: se recupera rompiendo y derrapando). Pulso (se consigue en núc
 ## Isla Umbral
 | Santuario | Límite | Oro / plata (segundos sobrantes) | Presión del bot |
 |---|---|---|---|
-| Brote | 28 s | 13 / 7 | 0,33 |
+| Brote | 40 s | 25 / 19 | 0,35 (mediana de 60 salidas) |
 | Llama | 24 s | 10 / 5 | 0,36 |
 | Aurora | 23 s | 9 / 4 | 0,43 |
 

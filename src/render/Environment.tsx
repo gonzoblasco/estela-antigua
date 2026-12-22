@@ -133,9 +133,19 @@ function Scenery() {
   const solids = useMemo(buildSolids, []);
   const trees = solids.filter(s => s.type === 'arbol'), rocks = solids.filter(s => s.type === 'roca'), cols = solids.filter(s => s.type === 'columna' && s.r < 3);
   const a = useRef<THREE.InstancedMesh>(null), b = useRef<THREE.InstancedMesh>(null), c = useRef<THREE.InstancedMesh>(null), d = useRef<THREE.InstancedMesh>(null);
+  const shown = useRef('');
+  /** Los árboles arrasados se dibujan con escala cero; el orden coincide con el de la simulación porque el mapa es determinista. */
+  const drawTrees = (down: boolean[]) => {
+    instanced(a, trees.map((t, i) => ({ p: [t.x, height(t.x, t.z) + 2 * t.s, t.z], s: down[i] ? [0, 0, 0] : [t.s, t.s, t.s] })));
+    instanced(b, trees.flatMap((t, i) => [0, 1, 2].map(k => ({ p: [t.x + Math.sin(k * 2.4) * 0.5, height(t.x, t.z) + (3.8 + k * 1.15) * t.s, t.z] as [number, number, number], r: k + t.x, s: (down[i] ? [0, 0, 0] : [t.s * (2.4 - k * 0.55), t.s * 1.05, t.s * (2.4 - k * 0.55)]) as [number, number, number] }))));
+  };
+  const downNow = () => world.sim.solids.filter(s => s.type === 'arbol').map(s => s.down !== undefined);
+  useFrame(() => {
+    const down = downNow(), key = down.map(Number).join('');
+    if (key !== shown.current) { shown.current = key; drawTrees(down); }
+  });
   useLayoutEffect(() => {
-    instanced(a, trees.map(t => ({ p: [t.x, height(t.x, t.z) + 2 * t.s, t.z], s: [t.s, t.s, t.s] })));
-    instanced(b, trees.flatMap(t => [0, 1, 2].map(k => ({ p: [t.x + Math.sin(k * 2.4) * 0.5, height(t.x, t.z) + (3.8 + k * 1.15) * t.s, t.z] as [number, number, number], r: k + t.x, s: [t.s * (2.4 - k * 0.55), t.s * 1.05, t.s * (2.4 - k * 0.55)] as [number, number, number] }))));
+    const down = downNow(); shown.current = down.map(Number).join(''); drawTrees(down);
     instanced(c, rocks.map(t => ({ p: [t.x, height(t.x, t.z) + 0.8 * t.s, t.z], r: t.x, s: [t.s * 2.4, t.s * 2, t.s * 2.2] })));
     instanced(d, cols.map((t, i) => ({ p: [t.x, height(t.x, t.z) + 4 + (i % 3), t.z], r: i, s: [1, 1 + (i % 3) * 0.25, 1] })));
   });

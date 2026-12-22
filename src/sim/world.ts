@@ -1,13 +1,13 @@
 import type { Kind } from './config';
 import { height, noise } from './terrain';
 
-export interface Target { id: number; kind: Kind; x: number; z: number; group: number; alive: boolean; }
-export interface Solid { x: number; z: number; r: number; type: 'arbol' | 'roca' | 'columna'; s: number; }
+export interface Target { id: number; kind: Kind; x: number; z: number; group: number; alive: boolean; /** Momento en que vuelve a aparecer un cristal libre. */ back?: number; }
+export interface Solid { x: number; z: number; r: number; type: 'arbol' | 'roca' | 'columna'; s: number; /** Árbol arrasado: momento en que vuelve a crecer. */ down?: number; }
 export interface Shrine { id: number; name: string; x: number; z: number; time: number; gold: number; silver: number; hint: string; }
 export interface Pad { x: number; z: number; type: 'salto' | 'turbo'; heading: number; }
 
 export const SHRINES: Shrine[] = [
-  { id: 1, name: 'Santuario del Brote', x: 0, z: -95, time: 28, gold: 13, silver: 7, hint: 'Rompé 8 brotes. Con Chispa alcanza.' },
+  { id: 1, name: 'Santuario del Brote', x: 0, z: -95, time: 40, gold: 25, silver: 19, hint: 'Rompé 8 brotes. Con Chispa alcanza.' },
   { id: 2, name: 'Santuario de la Llama', x: -90, z: 45, time: 24, gold: 10, silver: 5, hint: 'Rompé 6 pilares. Necesitás Llama: tomá carrera.' },
   { id: 3, name: 'Santuario de la Aurora', x: 100, z: 40, time: 23, gold: 9, silver: 4, hint: 'La Coraza solo cae en Aurora: turbo (Espacio) en línea recta.' },
 ];

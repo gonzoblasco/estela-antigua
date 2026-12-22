@@ -26,9 +26,11 @@ export function botInput(s: Sim, mem: { away: number; stuck: number; target: num
   return i;
 }
 
-export function runBot(id: number, limit = 120) {
+/** `start` varía el punto de partida (anillo alrededor del santuario): pocas trayectorias no alcanzan para medir presión. */
+export function runBot(id: number, limit = 120, start?: number) {
   const s = createSim(); const sh = SHRINES[id - 1];
   Object.assign(s.car, { x: sh.x, z: sh.z - 4, heading: 0, vdir: 0 });
+  if (start !== undefined) { const a = (start % 12) / 12 * Math.PI * 2, r = 2 + (start % 5) * 3; Object.assign(s.car, { x: sh.x + Math.sin(a) * r, z: sh.z + Math.cos(a) * r, heading: a * 1.7, vdir: a * 1.7 }); }
   startTrial(s, id); s.trial!.left = limit;
   const mem = { away: 0, stuck: 0, target: -1 };
   for (let n = 0; n < limit * 60 + 10; n++) {

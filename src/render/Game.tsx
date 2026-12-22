@@ -29,6 +29,7 @@ function react(e: SimEvent) {
     case 'bounce': sfx.bounce(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1, c.z, '#ff5a4f', 18, 12); toast(`Rebote: hace falta ${TIERS[e.need].name}${world.run ? '' : '. Retrocedé con S y tomá carrera'}`, '#ff8a7a', 3.2); break;
     case 'clang': sfx.clang(); fx.shake = 0.35; emit(c.x + Math.sin(s.arm.aim) * 7, c.y + 1.5, c.z + Math.cos(s.arm.aim) * 7, '#d9dde0', 12, 10); toast(`El golpe no entra: hace falta ${TIERS[e.need].name}`, '#ffd08a'); break;
     case 'bump': sfx.bounce(); fx.shake = 0.5; fx.squash = 1; break;
+    case 'tree': sfx.land(); fx.shake = Math.max(fx.shake, 0.3); emit(e.x, e.y + 4, e.z, '#3f7a4c', 26, 13); emit(e.x, e.y + 1.5, e.z, '#8a6a4c', 12, 9); tip('arbol', 'Desde Llama arrasás los árboles'); break;
     case 'swing': sfx.swing(); break;
     case 'pulse': sfx.pulse(e.hits); fx.pulse = 0; fx.shake = e.hits ? 0.8 : 0.15; if (!e.hits) toast('Pulso al vacío: usalo rodeado de objetivos', '#ffd08a'); break;
     case 'nopulse': sfx.deny(); toast('No tenés pulsos: se consiguen en los núcleos blancos', '#cfe6ff'); break;
