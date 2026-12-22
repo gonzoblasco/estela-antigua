@@ -22,6 +22,7 @@ function Map() {
     for (const t of s.targets) if (active(s, t)) { const tier = t.kind === 'coraza' ? 3 : t.kind === 'pilar' ? 2 : 1; g.fillStyle = t.kind === 'nucleo' ? '#fff' : TIERS[tier].color; const r = t.group ? 3.4 : 1.6; const [x, y] = P(t.x, t.z); g.fillRect(x - r, y - r, r * 2, r * 2); }
     SHRINES.forEach((sh, i) => { const [x, y] = P(sh.x, sh.z); g.strokeStyle = s.restored[i] ? '#ffe9a8' : TIERS[i + 1].color; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke(); if (s.restored[i]) { g.fillStyle = '#ffe9a8'; g.fill(); } });
     for (const L of LOOPS) { const [lx, ly] = P(L.x, L.z); g.strokeStyle = '#9ff7ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(lx, ly, 4, 0, 7); g.stroke(); }
+    if (s.hunter.state !== 'dormido' && !s.trial && !s.practice) { const [hx, hy] = P(s.hunter.x, s.hunter.z); g.fillStyle = s.hunter.state === 'aturdido' ? '#8fb8ff' : '#ff3b2f'; g.beginPath(); g.arc(hx, hy, 5, 0, 7); g.fill(); }
     const [x, y] = P(s.car.x, s.car.z); g.save(); g.translate(x, y); g.rotate(-s.car.heading); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.fill(); g.restore();
   }, [n]);
   return <canvas ref={ref} width={180} height={180} className="map" aria-label="Mapa de la isla" />;

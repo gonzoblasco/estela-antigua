@@ -76,3 +76,9 @@ Bot que imita a un humano (después de H5), cambiar teclas, escala de texto e in
 - Cristales libres reaparecen a los 30 s y árboles a los 20 s, siempre a más de 35 m del auto.
 - Prueba del Brote: 28 → 40 s (medallas con el mismo tiempo usado).
 - La presión del bot ahora es la mediana de 60 salidas. Verificado con tests y navegador por software; falta jugarlo una persona.
+
+### v0.7.0 — Paso 2: el Acechador (prototipo gris, 22/12)
+- Despierta a los 45 s. Persigue a 22 (29 si queda a más de 80 m), por debajo de la máxima (31). Flota e ignora árboles y rocas.
+- Si te alcanza por debajo de Llama: −30 de turbo y mitad de velocidad. Embestida desde Llama, brazo o pulso lo aturden 9 s (+400, +20 de turbo).
+- Fuera de las pruebas y de la práctica; 6 s de gracia al terminar una prueba. Sin vida ni fin de partida.
+- Pregunta a responder jugando: ¿da ganas de seguir, o molesta? Si no divierte, plan B: cuenta regresiva opcional de la isla.

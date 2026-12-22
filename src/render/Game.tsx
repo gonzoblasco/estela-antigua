@@ -29,6 +29,9 @@ function react(e: SimEvent) {
     case 'bounce': sfx.bounce(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1, c.z, '#ff5a4f', 18, 12); toast(`Rebote: hace falta ${TIERS[e.need].name}${world.run ? '' : '. Retrocedé con S y tomá carrera'}`, '#ff8a7a', 3.2); break;
     case 'clang': sfx.clang(); fx.shake = 0.35; emit(c.x + Math.sin(s.arm.aim) * 7, c.y + 1.5, c.z + Math.cos(s.arm.aim) * 7, '#d9dde0', 12, 10); toast(`El golpe no entra: hace falta ${TIERS[e.need].name}`, '#ffd08a'); break;
     case 'bump': sfx.bounce(); fx.shake = 0.5; fx.squash = 1; break;
+    case 'hunterWake': sfx.deny(); fx.flash = 0.5; toast('Algo te sigue. Embestilo desde Llama o golpealo con el brazo', '#ff8a7a', 5); break;
+    case 'hunterCaught': sfx.lose(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1.5, c.z, '#ff5a4f', 40, 14); toast('Te alcanzó: perdiste turbo. Escapá o tomá carrera', '#ff8a7a', 3.2); break;
+    case 'hunterStunned': sfx.break(3, s.chain); fx.shake = 0.6; fx.flash = 0.6; emit(e.x, e.y + 2.5, e.z, '#cfe6ff', 60, 18); toast(`¡Acechador aturdido! +${e.points}`, '#9ff7ff'); break;
     case 'tree': sfx.land(); fx.shake = Math.max(fx.shake, 0.3); emit(e.x, e.y + 4, e.z, '#3f7a4c', 26, 13); emit(e.x, e.y + 1.5, e.z, '#8a6a4c', 12, 9); tip('arbol', 'Desde Llama arrasás los árboles'); break;
     case 'swing': sfx.swing(); break;
     case 'pulse': sfx.pulse(e.hits); fx.pulse = 0; fx.shake = e.hits ? 0.8 : 0.15; if (!e.hits) toast('Pulso al vacío: usalo rodeado de objetivos', '#ffd08a'); break;
@@ -119,6 +122,25 @@ function Buggy() {
     </Follow>
   </>;
 }
+/** Prototipo gris a propósito: primero se prueba si perseguir divierte; el diseño visual viene después. */
+function HunterView() {
+  const root = useRef<THREE.Group>(null), spin = useRef<THREE.Group>(null), eye = useRef<THREE.MeshBasicMaterial>(null), t = useRef(0);
+  useFrame((_, dt) => {
+    const s = world.sim, h = s.hunter, r = root.current; if (!r) return;
+    r.visible = h.state !== 'dormido' && !s.trial && !s.practice; if (!r.visible) return;
+    if (useGame.getState().screen === 'play') t.current += Math.min(dt, 0.05);
+    const stunned = h.state === 'aturdido';
+    r.position.set(h.x, height(h.x, h.z) + (stunned ? 1.6 : 2.8 + Math.sin(t.current * 4) * 0.4), h.z); r.rotation.y = h.heading;
+    spin.current!.rotation.z = stunned ? 0.6 : t.current * 3;
+    eye.current!.color.set(stunned ? '#8fb8ff' : '#ff3b2f');
+  });
+  const gray = <meshStandardMaterial color="#6d737a" roughness={0.8} flatShading />;
+  return <group ref={root} visible={false}>
+    <mesh castShadow><octahedronGeometry args={[1.8]} />{gray}</mesh>
+    <group ref={spin}>{[0, 1, 2, 3].map(i => <mesh key={i} rotation-z={i * Math.PI / 2} castShadow><boxGeometry args={[0.35, 5, 0.35]} />{gray}</mesh>)}</group>
+    <mesh position-z={1.5}><sphereGeometry args={[0.55, 10, 8]} /><meshBasicMaterial ref={eye} toneMapped={false} /></mesh>
+  </group>;
+}
 function Follow({ target, children }: { target: React.RefObject<THREE.Group | null>; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null);
   useFrame(() => { if (g.current && target.current) g.current.position.copy(target.current.position); });
@@ -199,5 +221,6 @@ export function Game() {
   return <>
     <directionalLight key={sh} ref={light} color="#ffd6a0" intensity={3.4} castShadow shadow-mapSize={[sh, sh]} shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={70} shadow-camera-bottom={-70} shadow-camera-far={220} shadow-bias={-0.0004} shadow-normalBias={0.6} />
     <Buggy />
+    <HunterView />
   </>;
 }

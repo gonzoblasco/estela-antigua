@@ -7,7 +7,7 @@ import { SHRINES } from '../sim/world';
  * y se guarda solo en este navegador. Los "rotos reales" se cuentan desde los eventos de la sim,
  * aparte del contador que ve el jugador: si algún día divergen, el reporte lo marca.
  */
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 const KEY = 'estela-telemetria-v1';
 export type EndKind = 'ganó' | 'perdió' | 'reinició' | 'salió' | 'cerró';
 export interface Attempt {

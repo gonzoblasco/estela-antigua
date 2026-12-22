@@ -1,4 +1,4 @@
-import { ARM, CAR, CHAIN_WINDOW, FLOW, KINDS, LOOP, PULSE, STEP, TIERS, type Kind } from './config';
+import { ARM, CAR, CHAIN_WINDOW, FLOW, HUNTER, KINDS, LOOP, PULSE, STEP, TIERS, type Kind } from './config';
 import { height, ISLAND_R } from './terrain';
 import { buildSolids, buildTargets, loopAt, loopLength, loopPoint, LOOPS, PADS, SHRINES, type Solid, type Target } from './world';
 
@@ -7,7 +7,7 @@ export const idle = (): Input => ({ throttle: 0, steer: 0, boost: false, drift: 
 export type Medal = 'oro' | 'plata' | 'bronce';
 export type SimEvent =
   | { type: 'break'; x: number; y: number; z: number; kind: Kind; by: 'embestida' | 'brazo' | 'pulso'; id: number; group: number }
-  | { type: 'bounce'; need: number } | { type: 'clang'; need: number } | { type: 'bump' } | { type: 'tree'; x: number; y: number; z: number } | { type: 'kick'; level: 1 | 2 }
+  | { type: 'bounce'; need: number } | { type: 'clang'; need: number } | { type: 'bump' } | { type: 'hunterWake' } | { type: 'hunterCaught'; lost: number } | { type: 'hunterStunned'; x: number; y: number; z: number; by: 'embestida' | 'brazo' | 'pulso'; points: number } | { type: 'tree'; x: number; y: number; z: number } | { type: 'kick'; level: 1 | 2 }
   | { type: 'swing'; hit: boolean } | { type: 'pulse'; hits: number } | { type: 'nopulse' }
   | { type: 'tier'; tier: number } | { type: 'pad'; pad: 'salto' | 'turbo' } | { type: 'land' } | { type: 'rail' } | { type: 'loop'; points: number } | { type: 'loopFall' } | { type: 'splash' }
   | { type: 'trialStart'; id: number } | { type: 'trialWin'; id: number; medal: Medal; left: number; score: number; shown: number; quota: number; peak: number }
@@ -21,8 +21,11 @@ export interface Sim {
   arm: { t: number; cd: number; aim: number };
   targets: Target[]; solids: Solid[]; restored: boolean[];
   trial: null | { id: number; left: number; score: number; peak: number };
-  shrineLock: number; loopLock: number; time: number; events: SimEvent[]; lesson: number; practice: boolean;
+  hunter: Hunter; shrineLock: number; loopLock: number; time: number; events: SimEvent[]; lesson: number; practice: boolean;
 }
+
+/** `dormido` hasta que despierta; `caza` persigue; `aturdido` (golpeado o saciado) queda quieto un rato. */
+export interface Hunter { x: number; z: number; heading: number; state: 'dormido' | 'caza' | 'aturdido'; t: number }
 
 export const tierOf = (speed: number) => { const s = Math.abs(speed); let t = 0; for (let i = 1; i < TIERS.length; i++) if (s >= TIERS[i].min) t = i; return t; };
 
@@ -31,7 +34,7 @@ export function createSim(restored: boolean[] = [false, false, false]): Sim {
     car: { x: 0, y: height(0, -172), z: -172, vy: 0, heading: 0, vdir: 0, speed: 0, air: false, rail: -1, loop: -1, tilt: 0, rw: 0, steer: 0, drift: 0 },
     energy: 60, pulses: 0, score: 0, chain: 0, chainT: 0, tier: 0,
     arm: { t: 0, cd: 0, aim: 0 }, targets: buildTargets(), solids: buildSolids(), restored: [...restored],
-    trial: null, shrineLock: 0, loopLock: 0, time: 0, events: [], lesson: restored.some(Boolean) ? LESSONS.length : 0, practice: false,
+    trial: null, hunter: { x: 0, z: 0, heading: 0, state: 'dormido', t: HUNTER.wake }, shrineLock: 0, loopLock: 0, time: 0, events: [], lesson: restored.some(Boolean) ? LESSONS.length : 0, practice: false,
   };
 }
 
@@ -49,6 +52,8 @@ function learn(s: Sim) {
 /** Apuntado asistido: el jugador decide cuándo golpear; la dirección la elige el objetivo válido más cercano. */
 export function autoAim(s: Sim): number | null {
   const c = s.car, tier = Math.max(1, tierOf(c.speed)); let best: number | null = null, bd = Infinity;
+  const h = s.hunter;
+  if (h.state === 'caza' && !s.trial) { const d = Math.hypot(h.x - c.x, h.z - c.z); if (d <= ARM.reach + HUNTER.radius) { bd = d; best = Math.atan2(h.x - c.x, h.z - c.z); } }
   for (const t of s.targets) {
     if (!active(s, t)) continue;
     const k = KINDS[t.kind], d = Math.hypot(t.x - c.x, t.z - c.z);
@@ -100,7 +105,12 @@ export function startTrial(s: Sim, id: number) {
   setGroup(s, id, true);
   s.events.push({ type: 'trialStart', id });
 }
-export function abortTrial(s: Sim) { if (s.trial) { setGroup(s, s.trial.id, false); s.shrineLock = s.trial.id; s.trial = null; } }
+export function abortTrial(s: Sim) {
+  if (!s.trial) return;
+  setGroup(s, s.trial.id, false); s.shrineLock = s.trial.id; s.trial = null;
+  // Gracia al salir de la prueba: el Acechador no puede atraparte en el mismo instante.
+  if (s.hunter.state === 'caza') { s.hunter.state = 'aturdido'; s.hunter.t = HUNTER.sated; }
+}
 
 export function step(s: Sim, i: Input, dt = STEP) {
   s.events = []; s.time += dt; s.loopLock = Math.max(0, s.loopLock - dt);
@@ -197,6 +207,38 @@ export function step(s: Sim, i: Input, dt = STEP) {
   finish(s, i, dt);
 }
 
+function stunHunter(s: Sim, by: 'embestida' | 'brazo' | 'pulso') {
+  const h = s.hunter; h.state = 'aturdido'; h.t = HUNTER.stun;
+  s.score += HUNTER.points; s.energy = Math.min(100, s.energy + HUNTER.energyGiven);
+  s.events.push({ type: 'hunterStunned', x: h.x, y: height(h.x, h.z), z: h.z, by, points: HUNTER.points });
+}
+
+/** Persigue girando de a poco, así se lo puede esquivar. Flota: ignora árboles y rocas. Durante una prueba se queda fuera. */
+function hunt(s: Sim, dt: number) {
+  const h = s.hunter, c = s.car; if (s.trial) return;
+  if (h.state !== 'caza') {
+    h.t -= dt; if (h.t > 0) return;
+    if (h.state === 'dormido') {
+      // Aparece a tus espaldas, pero siempre sobre la isla.
+      let x = c.x - Math.sin(c.heading) * HUNTER.spawnDist, z = c.z - Math.cos(c.heading) * HUNTER.spawnDist;
+      const d = Math.hypot(x, z), max = ISLAND_R - 10;
+      if (d > max) { x *= max / d; z *= max / d; }
+      if (Math.hypot(x - c.x, z - c.z) < HUNTER.spawnDist / 2) { x = c.x * 0.3; z = c.z * 0.3; }
+      h.x = x; h.z = z; h.heading = Math.atan2(c.x - x, c.z - z); s.events.push({ type: 'hunterWake' });
+    }
+    h.state = 'caza'; return;
+  }
+  const d = Math.hypot(c.x - h.x, c.z - h.z), turn = wrapAngle(Math.atan2(c.x - h.x, c.z - h.z) - h.heading);
+  h.heading += Math.max(-HUNTER.turn * dt, Math.min(HUNTER.turn * dt, turn));
+  const v = d > HUNTER.farDist ? HUNTER.farSpeed : HUNTER.speed;
+  h.x += Math.sin(h.heading) * v * dt; h.z += Math.cos(h.heading) * v * dt;
+  if (Math.hypot(c.x - h.x, c.z - h.z) >= CAR.radius + HUNTER.radius || c.rail >= 0 || c.y - height(h.x, h.z) > 5) return;
+  if (tierOf(c.speed) >= HUNTER.ramTier) { stunHunter(s, 'embestida'); return; }
+  const lost = Math.min(s.energy, HUNTER.energyTaken);
+  s.energy -= lost; c.speed *= HUNTER.slow; s.chain = 0; s.chainT = 0;
+  h.state = 'aturdido'; h.t = HUNTER.sated; s.events.push({ type: 'hunterCaught', lost });
+}
+
 /** La isla se vuelve a llenar, lejos del buggy para que nada aparezca de golpe encima. */
 function regrow(s: Sim) {
   const far = (o: { x: number; z: number }) => Math.hypot(o.x - s.car.x, o.z - s.car.z) > FLOW.backDist;
@@ -258,6 +300,8 @@ function finish(s: Sim, i: Input, dt: number) {
       if (Math.max(1, tier) >= k.tier) { breakTarget(s, t, 'brazo'); hit = true; }
       else s.events.push({ type: 'clang', need: k.tier });
     }
+    const h = s.hunter, hx = h.x - c.x, hz = h.z - c.z;
+    if (h.state === 'caza' && !s.trial && Math.hypot(hx, hz) <= ARM.reach + HUNTER.radius && Math.abs(wrapAngle(Math.atan2(hx, hz) - i.aim)) <= ARM.halfAngle) { stunHunter(s, 'brazo'); hit = true; }
     s.events.push({ type: 'swing', hit });
   }
   if (i.pulse) {
@@ -265,6 +309,7 @@ function finish(s: Sim, i: Input, dt: number) {
     else {
       s.pulses--; let hits = 0;
       for (const t of s.targets) if (active(s, t) && KINDS[t.kind].tier <= PULSE.maxTier && Math.hypot(t.x - c.x, t.z - c.z) < PULSE.radius) { breakTarget(s, t, 'pulso'); hits++; }
+      if (s.hunter.state === 'caza' && !s.trial && Math.hypot(s.hunter.x - c.x, s.hunter.z - c.z) < PULSE.radius) { stunHunter(s, 'pulso'); hits++; }
       s.events.push({ type: 'pulse', hits });
     }
   }
@@ -272,6 +317,7 @@ function finish(s: Sim, i: Input, dt: number) {
 
   if (s.practice) return;
   regrow(s);
+  hunt(s, dt);
   if (s.shrineLock && Math.hypot(c.x - SHRINES[s.shrineLock - 1].x, c.z - SHRINES[s.shrineLock - 1].z) > 12) s.shrineLock = 0;
   if (!s.trial) {
     for (const sh of SHRINES) if (s.lesson >= 2 && s.shrineLock !== sh.id && Math.hypot(c.x - sh.x, c.z - sh.z) < 6) { startTrial(s, sh.id); break; }

@@ -20,6 +20,8 @@ export const CAR = {
 export const LOOP = { min: 20, gate: 3.6, gravity: 8, accel: 0.5, drag: 1, stall: 3, fall: 6, bonus: 300, energy: 35 };
 /** Que no se corte: a partir de Llama los árboles se rompen, los choques desvían y la isla se vuelve a llenar. */
 export const FLOW = { treeTier: 2, treeKeep: 0.92, deflectFrom: 0.35, deflectLoss: 0.45, treeBack: 20, targetBack: 30, backDist: 35 };
+/** Acechador (prototipo): más lento que vos para que escapar sea posible; sin vida ni fin de partida. */
+export const HUNTER = { wake: 45, spawnDist: 60, speed: 22, farSpeed: 29, farDist: 80, turn: 1.7, radius: 2.2, ramTier: 2, stun: 9, sated: 6, energyTaken: 30, slow: 0.5, points: 400, energyGiven: 20 };
 export const ARM = { reach: 8.5, halfAngle: 0.65, swing: 0.28, cooldown: 0.5 };
 export const PULSE = { radius: 22, maxTier: 2, maxHeld: 2 };
 export const CHAIN_WINDOW = 3.5;
