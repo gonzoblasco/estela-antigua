@@ -20,8 +20,20 @@ export const CAR = {
 export const LOOP = { min: 20, gate: 3.6, gravity: 8, accel: 0.5, drag: 1, stall: 3, fall: 6, bonus: 300, energy: 35 };
 /** Que no se corte: a partir de Llama los árboles se rompen, los choques desvían y la isla se vuelve a llenar. */
 export const FLOW = { treeTier: 2, treeKeep: 0.92, deflectFrom: 0.35, deflectLoss: 0.45, treeBack: 20, targetBack: 30, backDist: 35 };
-/** Acechador (prototipo): más lento que vos para que escapar sea posible; sin vida ni fin de partida. */
-export const HUNTER = { wake: 45, spawnDist: 60, speed: 22, farSpeed: 29, farDist: 80, turn: 1.7, radius: 2.2, ramTier: 2, stun: 9, sated: 6, energyTaken: 30, slow: 0.5, points: 400, energyGiven: 20 };
+/** Acechador: una presa que se defiende. Aguanta varios golpes, huye, se cansa y embiste. Sin vida ni fin de partida. */
+export const HUNTER = {
+  wake: 20, spawnDist: 55, radius: 2.4, turn: 1.7, ramTier: 2, armorTier: 3,
+  speed: 21, farSpeed: 29, farDist: 80, fleeSpeed: 26, fleeSecs: 6,
+  /** Carga: aviso, embestida recta y un rato agotado. */
+  /** Astucia: a qué distancia te ronda cuando venís rápido, su costado preferido cuando vas lento y cuánto anticipa tu marcha. */
+  keepAway: 28, flank: 15, lead: 0.8, front: 0.6, dodgeAt: 30, safeSpeed: 12,
+  /** Finta: salto lateral cuando te le venís encima. Tiene recarga, así que se lo puede engañar. */
+  feintAt: 22, feintSpeed: 40, feintSecs: 0.4, feintCooldown: 3, feintRage: 0.5,
+  chargeMin: 10, chargeMax: 34, windup: 0.9, dashSpeed: 42, dashSecs: 0.9, tired: 2.2, cooldown: 7,
+  hp: 3, guard: 1.6, sated: 4, down: 25, energyTaken: 30, slow: 0.5, points: 300, killPoints: 1500, energyGiven: 20,
+  /** Cada derribo lo devuelve más rápido y con cargas más seguidas. */
+  rageMax: 3, rageSpeed: 1.2, rageCooldown: 1.6,
+};
 export const ARM = { reach: 8.5, halfAngle: 0.65, swing: 0.28, cooldown: 0.5 };
 export const PULSE = { radius: 22, maxTier: 2, maxHeld: 2 };
 export const CHAIN_WINDOW = 3.5;

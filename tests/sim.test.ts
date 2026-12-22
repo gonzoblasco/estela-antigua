@@ -186,28 +186,77 @@ describe('que no se corte', () => {
 });
 
 describe('Acechador', () => {
-  const awake = (speed = 0) => {
+  /** Ya despierto, `gap` metros delante del buggy y sin poder cargar todavía. */
+  const awake = (speed = 0, gap = 4) => {
     const s = createSim(); s.targets = []; s.solids = []; drive(s, HUNTER.wake + 0.1, {});
-    Object.assign(s.car, { speed }); Object.assign(s.hunter, { x: s.car.x, z: s.car.z + 4, heading: Math.PI, state: 'caza' });
+    Object.assign(s.car, { speed }); Object.assign(s.hunter, { x: s.car.x, z: s.car.z + gap, heading: Math.PI, state: 'caza', cool: 99 });
     return s;
   };
-  it('despierta antes del segundo minuto y lejos del buggy', () => {
+  const dist = (s: ReturnType<typeof createSim>) => Math.hypot(s.hunter.x - s.car.x, s.hunter.z - s.car.z);
+  it('despierta pronto y lejos del buggy', () => {
     const s = createSim(); expect(drive(s, HUNTER.wake - 1, {})).not.toContain('hunterWake');
-    expect(drive(s, 1.1, {})).toContain('hunterWake'); expect(HUNTER.wake).toBeLessThan(120);
-    expect(Math.hypot(s.hunter.x - s.car.x, s.hunter.z - s.car.z)).toBeGreaterThan(25);
+    expect(drive(s, 1.1, {})).toContain('hunterWake'); expect(HUNTER.wake).toBeLessThanOrEqual(30); expect(dist(s)).toBeGreaterThan(25);
   });
-  it('si te alcanza lento, te saca turbo y te da un respiro', () => {
-    const s = awake(); s.energy = 80; const ev = drive(s, 0.5, {});
-    expect(ev).toContain('hunterCaught'); expect(s.energy).toBeCloseTo(50, 0); expect(s.hunter.state).toBe('aturdido');
+  it('si te alcanza lento, te saca turbo', () => { const s = awake(); s.energy = 80; expect(drive(s, 0.5, {})).toContain('hunterCaught'); expect(s.energy).toBeCloseTo(50, 0); });
+  it('un golpe lo hace huir, no lo derriba, y se aleja', () => {
+    const s = awake(30); const ev = drive(s, 0.3, {}); expect(ev.filter(e => e === 'hunterHit').length).toBe(1);
+    expect(s.hunter.state).toBe('huye'); expect(s.hunter.hp).toBe(HUNTER.hp - 1);
+    s.car.speed = 0; const before = dist(s); drive(s, 2, {}); expect(dist(s)).toBeGreaterThan(before + 20);
   });
-  it('embestido desde Llama queda aturdido y da puntos', () => { const s = awake(30); expect(drive(s, 0.3, { throttle: 1 })).toContain('hunterStunned'); expect(s.score).toBe(HUNTER.points); });
-  it('el brazo lo aturde, y en automático apunta solo', () => {
-    const s = awake(); s.hunter.z = s.car.z + 8; const a = armControl(s, 'automatico', 0, false); expect(a.swing).toBe(true);
-    step(s, { ...idle(), ...a }); expect(s.events.map(e => e.type)).toContain('hunterStunned');
+  it('tres golpes lo derriban y vuelve más bravo', () => {
+    const s = awake(0, 8); let ev: string[] = [];
+    for (let k = 0; k < HUNTER.hp; k++) { Object.assign(s.hunter, { x: s.car.x, z: s.car.z + 8, guard: 0, state: 'caza' }); s.arm.cd = 0; step(s, { ...idle(), swing: true, aim: 0 }); ev.push(...s.events.map(e => e.type)); }
+    expect(ev).toContain('hunterDown'); expect(s.hunter.state).toBe('caido');
+    ev = drive(s, HUNTER.down + 0.2, {}); expect(ev).toContain('hunterWake'); expect(s.hunter.rage).toBe(1); expect(s.hunter.hp).toBe(HUNTER.hp);
   });
+  it('avisa antes de embestir; si te apartás, queda agotado y se lo frena lento', () => {
+    const s = awake(0, 20); s.hunter.cool = 0; step(s, idle()); expect(s.hunter.state).toBe('carga');
+    drive(s, HUNTER.windup + 0.05, {}); expect(s.hunter.state).toBe('embiste');
+    s.car.x += 15; const ev = drive(s, HUNTER.dashSecs, {}); expect(ev).not.toContain('hunterCaught'); expect(s.hunter.state).toBe('cansado');
+    Object.assign(s.car, { x: s.hunter.x, z: s.hunter.z, speed: 2 }); step(s, idle()); expect(s.events.map(e => e.type)).toContain('hunterHit');
+  });
+  it('si no te movés, la embestida te agarra', () => { const s = awake(0, 20); s.hunter.cool = 0; expect(drive(s, HUNTER.windup + HUNTER.dashSecs, {})).toContain('hunterCaught'); });
+  it('en automático el brazo apunta solo', () => { const s = awake(0, 8); const a = armControl(s, 'automatico', 0, false); expect(a.swing).toBe(true); step(s, { ...idle(), ...a }); expect(s.events.map(e => e.type)).toContain('hunterHit'); });
   it('no persigue durante una prueba y da gracia al terminar', () => {
     const s = awake(); s.targets = createSim().targets; startTrial(s, 1); const z = s.hunter.z; drive(s, 1, {}); expect(s.hunter.z).toBe(z);
     abortTrial(s); expect(s.hunter.state).toBe('aturdido');
   });
-  it('yendo derecho a máxima velocidad se lo deja atrás', () => { expect(HUNTER.speed).toBeLessThan(CAR.maxSpeed); expect(HUNTER.farSpeed).toBeLessThan(CAR.maxSpeed); });
+  it('nunca supera al buggy sostenido: siempre se lo puede alcanzar', () => { expect(HUNTER.fleeSpeed + HUNTER.rageMax * HUNTER.rageSpeed).toBeLessThan(CAR.maxSpeed); });
+});
+
+describe('Acechador astuto', () => {
+  const at = (speed: number, x: number, z: number) => {
+    const s = createSim(); s.targets = []; s.solids = []; drive(s, HUNTER.wake + 0.1, {});
+    Object.assign(s.car, { x: 0, z: -60, y: height(0, -60), speed, heading: 0, vdir: 0 });
+    Object.assign(s.hunter, { x, z: -60 + z, heading: Math.PI, state: 'caza', cool: 99 }); return s;
+  };
+  const angle = (s: ReturnType<typeof createSim>) => Math.abs(Math.atan2(s.hunter.x - s.car.x, s.hunter.z - s.car.z) - s.car.vdir);
+  it('parado vos, no se queda de frente: te busca el costado', () => { const s = at(0, 1, 40); drive(s, 4, {}); expect(angle(s)).toBeGreaterThan(1); });
+  it('si venís rápido hacia él, se abre', () => { const s = at(28, 1, 26); drive(s, 0.7, { throttle: 1 }); expect(Math.abs(s.hunter.x - s.car.x)).toBeGreaterThan(8); });
+  it('no carga de frente contra un buggy lanzado, sí contra uno lento', () => {
+    const fast = at(28, 0, 25); fast.hunter.cool = 0; step(fast, { ...idle(), throttle: 1 }); expect(fast.hunter.state).toBe('caza');
+    const slow = at(2, 0, 25); slow.hunter.cool = 0; step(slow, idle()); expect(slow.hunter.state).toBe('carga');
+  });
+  it('la embestida apunta adelante de tu marcha', () => {
+    const s = at(11, 0, 24); Object.assign(s.hunter, { x: s.car.x, z: s.car.z + 24, state: 'carga', t: HUNTER.windup });
+    s.car.heading = s.car.vdir = Math.PI / 2; for (let n = 0; n < 40; n++) step(s, { ...idle(), throttle: 0 });
+    const direct = Math.atan2(s.car.x - s.hunter.x, s.car.z - s.hunter.z), aim = s.hunter.heading;
+    expect(Math.sin(aim - direct)).not.toBeCloseTo(0, 1); expect(Math.sin(aim)).toBeGreaterThan(Math.sin(direct));
+  });
+});
+
+describe('finta del Acechador', () => {
+  it('se aparta de un salto y después queda sin finta un rato', () => {
+    const s = createSim(); s.targets = []; s.solids = []; drive(s, HUNTER.wake + 0.1, {});
+    Object.assign(s.car, { x: 0, z: -60, y: height(0, -60), speed: 30, heading: 0, vdir: 0 }); Object.assign(s.hunter, { x: 0.5, z: -42, state: 'caza', cool: 99, feintWait: 0 });
+    drive(s, HUNTER.feintSecs, { throttle: 1 }); expect(Math.abs(s.hunter.x - s.car.x)).toBeGreaterThan(10); expect(s.hunter.feintWait).toBeGreaterThan(2);
+  });
+});
+
+describe('embestida blindada', () => {
+  for (const [speed, event] of [[28, 'hunterCaught'], [40, 'hunterHit']] as const) it(`de frente a ${speed}: ${event}`, () => {
+    const s = createSim(); s.targets = []; s.solids = []; drive(s, HUNTER.wake + 0.1, {});
+    Object.assign(s.car, { speed }); Object.assign(s.hunter, { x: s.car.x, z: s.car.z + 6, heading: Math.PI, state: 'embiste', t: 1 });
+    expect(drive(s, 0.3, { throttle: 1 })).toContain(event);
+  });
 });

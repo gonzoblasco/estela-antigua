@@ -50,8 +50,8 @@ export const sfx = {
 const CHORDS = [[220, 277, 330, 415], [185, 220, 277, 330], [147, 220, 294, 370], [165, 247, 330, 370]];
 /** Qué capas suenan en cada nivel: el oído se entera del impulso antes que la vista llegue a la barra. */
 export const layers = (tier: number) => ({ bass: tier >= 1, hats: tier >= 2, lead: tier >= 3 });
-let skid: GainNode | null = null;
-export function updateAudio(o: { sound: boolean; playing: boolean; speed: number; trial: boolean; paused: boolean; tier: number; drifting: boolean }) {
+let skid: GainNode | null = null, ping = 0;
+export function updateAudio(o: { sound: boolean; playing: boolean; speed: number; trial: boolean; paused: boolean; tier: number; drifting: boolean; /** Metros hasta la presa. */ prey?: number }) {
   if (!ctx) return; const t = ctx.currentTime;
   master.gain.setTargetAtTime(o.sound ? 0.8 : 0, t, 0.05);
   music.gain.setTargetAtTime(o.paused ? 0 : 0.5, t, 0.1);
@@ -65,6 +65,8 @@ export function updateAudio(o: { sound: boolean; playing: boolean; speed: number
   }
   skid.gain.setTargetAtTime(o.playing && o.drifting ? 0.09 : 0, t, 0.05);
   if (o.paused) return;
+  // Sonar: cuanto más cerca está la presa, más seguido y agudo suena.
+  if (o.playing && o.prey !== undefined && o.prey < 70 && t >= ping) { const near = 1 - o.prey / 70; tone(500 + near * 500, 0.07, 'sine', 0.04 + near * 0.07); ping = t + 1.3 - near * 1.1; }
   if (next < t) next = t + 0.05;
   while (next < t + 0.2) {
     const step = o.trial ? 0.17 : 0.3, chord = CHORDS[Math.floor(beat / 16) % 4], d = next - t;

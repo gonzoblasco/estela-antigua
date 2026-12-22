@@ -91,3 +91,11 @@ body.touch .timer{font-size:30px}
  .tc-rotate{top:42%}
  .tc-stickzone{height:55%}
 }
+
+.prey{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:#06131bd9;border:2px solid #ff8a7a66;white-space:nowrap}
+.prey b{font-size:22px;font-variant-numeric:tabular-nums;min-width:3.4em}.prey small{font-size:13px}
+.prey .arrow{flex:none;color:#ff6a5c}.prey .hp{display:flex;gap:4px}.prey .hp i{width:9px;height:9px;border-radius:50%;background:#ffffff30}.prey .hp i.on{background:#ff6a5c}
+.prey.near{border-color:#ff6a5c}.prey.danger{border-color:#ff3b2f;background:#4a0d0df0;animation:throb .25s infinite alternate}.prey.open{border-color:#9ff7ff}.prey.open .arrow{color:#9ff7ff}
+@keyframes throb{to{box-shadow:0 0 18px #ff3b2f}}
+body.touch .prey{top:calc(52px + var(--st));gap:6px;padding:3px 10px}body.touch .prey b{font-size:15px}body.touch .prey small{font-size:11px}body.touch .prey .arrow{width:16px;height:16px}
+@media (orientation:portrait){body.touch .prey{top:calc(108px + var(--st))}}

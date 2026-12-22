@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ARM, CAR, KINDS, LOOP, PULSE, STEP, TIERS } from '../sim/config';
-import { armControl, idle, step, type SimEvent } from '../sim/sim';
+import { armControl, hunterOut, idle, step, type SimEvent } from '../sim/sim';
 import { height } from '../sim/terrain';
 import { LOOPS, SHRINES } from '../sim/world';
 import { QUALITY, useGame, world } from '../game/store';
@@ -29,9 +29,12 @@ function react(e: SimEvent) {
     case 'bounce': sfx.bounce(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1, c.z, '#ff5a4f', 18, 12); toast(`Rebote: hace falta ${TIERS[e.need].name}${world.run ? '' : '. Retrocedé con S y tomá carrera'}`, '#ff8a7a', 3.2); break;
     case 'clang': sfx.clang(); fx.shake = 0.35; emit(c.x + Math.sin(s.arm.aim) * 7, c.y + 1.5, c.z + Math.cos(s.arm.aim) * 7, '#d9dde0', 12, 10); toast(`El golpe no entra: hace falta ${TIERS[e.need].name}`, '#ffd08a'); break;
     case 'bump': sfx.bounce(); fx.shake = 0.5; fx.squash = 1; break;
-    case 'hunterWake': sfx.deny(); fx.flash = 0.5; toast('Algo te sigue. Embestilo desde Llama o golpealo con el brazo', '#ff8a7a', 5); break;
-    case 'hunterCaught': sfx.lose(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1.5, c.z, '#ff5a4f', 40, 14); toast('Te alcanzó: perdiste turbo. Escapá o tomá carrera', '#ff8a7a', 3.2); break;
-    case 'hunterStunned': sfx.break(3, s.chain); fx.shake = 0.6; fx.flash = 0.6; emit(e.x, e.y + 2.5, e.z, '#cfe6ff', 60, 18); toast(`¡Acechador aturdido! +${e.points}`, '#9ff7ff'); break;
+    case 'hunterWake': sfx.deny(); fx.flash = 0.5; toast(s.hunter.rage ? 'El Acechador volvió, más bravo' : 'Un Acechador te encontró. Cazalo: aguanta 3 golpes', '#ff8a7a', 4); break;
+    case 'hunterCharge': sfx.charged(); tip('carga', '¡Va a embestir! Apartate y aprovechá cuando se cansa'); break;
+    case 'hunterDash': sfx.pad(); break;
+    case 'hunterCaught': sfx.lose(); fx.shake = 0.9; fx.squash = 1.4; emit(c.x, c.y + 1.5, c.z, '#ff5a4f', 40, 14); toast('Te alcanzó: perdiste turbo. Tomá carrera', '#ff8a7a', 3.2); break;
+    case 'hunterHit': sfx.break(2, s.chain); fx.stop = Math.max(fx.stop, 0.06); fx.shake = 0.6; emit(e.x, e.y + 2.5, e.z, '#ffb23e', 50, 16); toast(`¡Golpe! Le quedan ${e.hp}. ¡Que no se escape!`, '#9ff7ff'); break;
+    case 'hunterDown': sfx.break(3, s.chain); sfx.win(); fx.stop = Math.max(fx.stop, 0.14); fx.shake = 1; fx.flash = 1; emit(e.x, e.y + 2.5, e.z, '#ff5a4f', 90, 26); emit(e.x, e.y + 2.5, e.z, '#ffe9a8', 90, 18); toast(`¡Acechador derribado! +${e.points.toLocaleString('es-AR')}`, '#ffe9a8', 4); break;
     case 'tree': sfx.land(); fx.shake = Math.max(fx.shake, 0.3); emit(e.x, e.y + 4, e.z, '#3f7a4c', 26, 13); emit(e.x, e.y + 1.5, e.z, '#8a6a4c', 12, 9); tip('arbol', 'Desde Llama arrasás los árboles'); break;
     case 'swing': sfx.swing(); break;
     case 'pulse': sfx.pulse(e.hits); fx.pulse = 0; fx.shake = e.hits ? 0.8 : 0.15; if (!e.hits) toast('Pulso al vacío: usalo rodeado de objetivos', '#ffd08a'); break;
@@ -122,24 +125,38 @@ function Buggy() {
     </Follow>
   </>;
 }
-/** Prototipo gris a propósito: primero se prueba si perseguir divierte; el diseño visual viene después. */
+/** Cuerpo oscuro, ojo que dice en qué está, mandíbulas que se abren al cargar y una púa más por cada furia. */
 function HunterView() {
-  const root = useRef<THREE.Group>(null), spin = useRef<THREE.Group>(null), eye = useRef<THREE.MeshBasicMaterial>(null), t = useRef(0);
+  const root = useRef<THREE.Group>(null), ring = useRef<THREE.Group>(null), jawL = useRef<THREE.Group>(null), jawR = useRef<THREE.Group>(null), spikes = useRef<THREE.Group>(null);
+  const eye = useRef<THREE.MeshBasicMaterial>(null), line = useRef<THREE.Mesh>(null), t = useRef(0), ember = useRef(0);
   useFrame((_, dt) => {
     const s = world.sim, h = s.hunter, r = root.current; if (!r) return;
-    r.visible = h.state !== 'dormido' && !s.trial && !s.practice; if (!r.visible) return;
-    if (useGame.getState().screen === 'play') t.current += Math.min(dt, 0.05);
-    const stunned = h.state === 'aturdido';
-    r.position.set(h.x, height(h.x, h.z) + (stunned ? 1.6 : 2.8 + Math.sin(t.current * 4) * 0.4), h.z); r.rotation.y = h.heading;
-    spin.current!.rotation.z = stunned ? 0.6 : t.current * 3;
-    eye.current!.color.set(stunned ? '#8fb8ff' : '#ff3b2f');
+    r.visible = hunterOut(s); line.current!.visible = r.visible && h.state === 'carga'; if (!r.visible) return;
+    const d = useGame.getState().screen === 'play' ? Math.min(dt, 0.05) : 0; t.current += d;
+    const tired = h.state === 'cansado' || h.state === 'aturdido', winding = h.state === 'carga', ground = height(h.x, h.z);
+    r.position.set(h.x, ground + (tired ? 1.7 : 3 + Math.sin(t.current * 4) * 0.4), h.z); r.rotation.set(winding ? -0.35 : h.state === 'embiste' ? 0.3 : 0, h.heading, tired ? 0.35 : 0);
+    r.scale.setScalar(1.25 + h.rage * 0.1 + (winding ? Math.sin(t.current * 30) * 0.08 : 0));
+    ring.current!.rotation.z += d * (tired ? 0.5 : winding ? 16 : h.state === 'huye' ? 9 : 3);
+    const open = winding ? 0.9 : h.state === 'embiste' ? 0.5 : tired ? 0.05 : 0.3; jawL.current!.rotation.y = open; jawR.current!.rotation.y = -open;
+    spikes.current!.children.forEach((p, i) => { p.visible = i < 2 + h.rage; });
+    eye.current!.color.set(h.guard > 0 ? '#ffffff' : tired ? '#8fb8ff' : winding && Math.sin(t.current * 24) > 0 ? '#ffffff' : h.state === 'huye' ? '#ffb23e' : '#ff3b2f');
+    if (winding) { line.current!.position.set(h.x + Math.sin(h.heading) * 17, ground + 0.5, h.z + Math.cos(h.heading) * 17); line.current!.rotation.set(-Math.PI / 2, 0, h.heading); }
+    ember.current += d;
+    if (ember.current > 0.06 && (h.state === 'embiste' || h.state === 'huye')) { ember.current = 0; emit(h.x, ground + 2.5, h.z, h.state === 'huye' ? '#ffb23e' : '#ff5a4f', 3, 4); }
   });
-  const gray = <meshStandardMaterial color="#6d737a" roughness={0.8} flatShading />;
-  return <group ref={root} visible={false}>
-    <mesh castShadow><octahedronGeometry args={[1.8]} />{gray}</mesh>
-    <group ref={spin}>{[0, 1, 2, 3].map(i => <mesh key={i} rotation-z={i * Math.PI / 2} castShadow><boxGeometry args={[0.35, 5, 0.35]} />{gray}</mesh>)}</group>
-    <mesh position-z={1.5}><sphereGeometry args={[0.55, 10, 8]} /><meshBasicMaterial ref={eye} toneMapped={false} /></mesh>
-  </group>;
+  const hull = <meshStandardMaterial color="#2b2533" metalness={0.6} roughness={0.35} flatShading />, blade = <meshStandardMaterial color="#b8434a" emissive="#5a1016" metalness={0.5} roughness={0.3} flatShading />;
+  return <>
+    <mesh ref={line} visible={false}><planeGeometry args={[2.2, 34]} /><meshBasicMaterial color="#ff3b2f" transparent opacity={0.4} depthWrite={false} side={THREE.DoubleSide} /></mesh>
+    <group ref={root} visible={false}>
+      <mesh scale={[1, 0.85, 1.25]} castShadow><icosahedronGeometry args={[1.5, 0]} />{hull}</mesh>
+      <mesh position={[0, 0.15, 1.65]}><sphereGeometry args={[0.55, 12, 10]} /><meshBasicMaterial ref={eye} toneMapped={false} /></mesh>
+      <group ref={jawL} position={[0.9, -0.5, 1]}><mesh position-z={1} rotation-x={Math.PI / 2} castShadow><coneGeometry args={[0.28, 2.2, 4]} />{blade}</mesh></group>
+      <group ref={jawR} position={[-0.9, -0.5, 1]}><mesh position-z={1} rotation-x={Math.PI / 2} castShadow><coneGeometry args={[0.28, 2.2, 4]} />{blade}</mesh></group>
+      <group ref={spikes}>{[[0, 0], [0.7, -0.5], [-0.7, -0.5], [0.45, 0.5], [-0.45, 0.5]].map(([x, z], i) => <mesh key={i} position={[x, 1.6, z]} rotation={[-0.4, 0, -x * 0.5]} castShadow><coneGeometry args={[0.22, 1.5, 4]} />{blade}</mesh>)}</group>
+      <group ref={ring} position-z={-0.3}>{[0, 1, 2].map(i => <group key={i} rotation-z={i * Math.PI * 2 / 3}><mesh position-y={2.3} castShadow><boxGeometry args={[0.3, 1.5, 0.7]} />{blade}</mesh></group>)}
+        <mesh><torusGeometry args={[2.1, 0.09, 6, 24]} />{hull}</mesh></group>
+    </group>
+  </>;
 }
 function Follow({ target, children }: { target: React.RefObject<THREE.Group | null>; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null);
@@ -215,7 +232,7 @@ export function Game() {
     if (fx.shake > 0 && g.screen === 'play' && !g.options.calm) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(fx.shake * 0.7));
     camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix();
     const l = light.current!; l.position.set(c.x, c.y, c.z).addScaledVector(SUN, 90); l.target.position.set(c.x, c.y, c.z); if (!l.target.parent) scene.add(l.target);
-    updateAudio({ sound: g.sound, playing: g.screen === 'play', speed: c.speed, tier: s.tier, drifting: c.drift > 0 && !c.air, trial: !!s.trial && g.screen === 'play', paused: g.screen === 'pause' });
+    updateAudio({ sound: g.sound, playing: g.screen === 'play', speed: c.speed, tier: s.tier, drifting: c.drift > 0 && !c.air, trial: !!s.trial && g.screen === 'play', paused: g.screen === 'pause', prey: hunterOut(s) ? Math.hypot(s.hunter.x - c.x, s.hunter.z - c.z) : undefined });
     m.hud += d; if (m.hud > 0.05) { m.hud = 0; hudBus.tick(fx.flash); }
   }, -1);
   return <>
